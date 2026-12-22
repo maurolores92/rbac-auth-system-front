@@ -1,130 +1,84 @@
-# RBAC Auth Frontend
+# RBAC Auth
 
-Frontend de un sistema de autenticación y autorización desarrollado para aplicaciones web modernas, enfocado en gestión de usuarios, roles y permisos dinámicos.
+[![CI](https://github.com/maurolores92/rbac-auth-system-front/actions/workflows/ci.yml/badge.svg)](https://github.com/maurolores92/rbac-auth-system-front/actions/workflows/ci.yml)
 
-La aplicación funciona como una estructura base reutilizable para dashboards administrativos, plataformas SaaS y sistemas multiusuario con control de accesos avanzado.
+Panel para administrar usuarios, roles y permisos de sistemas multi-equipo, con sesiones seguras y auditoría.
 
----
+La API está en [rbac-auth-system-backend](https://github.com/maurolores92/rbac-auth-system-backend) (NestJS + PostgreSQL).
 
-## ✨ Características Principales
+![Roles y permisos](docs/roles.png)
 
-### 🔐 Autenticación
-- Login con JWT
-- Persistencia de sesión
-- Protección de rutas
-- Renderizado condicional basado en permisos
+## Probarlo en un minuto
 
-### 👥 Gestión de Usuarios
-- Creación y administración de usuarios
-- Edición y eliminación de cuentas
-- Panel administrativo centralizado
-
-### 🛡️ Sistema RBAC
-- Gestión dinámica de roles
-- Asignación de permisos
-- Integración con CASL
-- Control granular de accesos
-
-### 🏢 Arquitectura Multi-tenant
-- Soporte para múltiples entidades
-- SuperAdmin global
-- Administradores independientes por entidad
-
-### ⚙️ Estructura Escalable
-- Arquitectura modular
-- Componentes reutilizables
-- Base preparada para nuevos proyectos
-
----
-
-## 🛠️ Stack Tecnológico
-
-- Next.js 13
-- React 18
-- TypeScript
-- Material UI (MUI)
-- Redux Toolkit
-- Axios
-- CASL
-- React Hook Form
-- Yup
-- React Hot Toast
-
----
-
-## 🚀 Instalación
-
-### Clonar el repositorio
+El **modo demo** funciona sin backend: responde desde el navegador con las mismas reglas que la API. Desde el botón **Ver como** se cambia de persona, para ver la aplicación con los permisos de cada rol.
 
 ```bash
 git clone https://github.com/maurolores92/rbac-auth-system-front.git
-```
-
-### Instalar dependencias
-
-```bash
+cd rbac-auth-system-front
 npm install
-```
-
----
-
-## ⚙️ Variables de entorno
-
-Crear un archivo `.env.local`:
-
-```env
-NEXT_PUBLIC_API_URL=http://localhost:3000
-```
-
----
-
-## ▶️ Ejecutar el proyecto
-
-```bash
 npm run dev
 ```
 
----
+Abrí <http://localhost:3000> y elegí **Probar la demo**.
 
-## 🧠 Arquitectura Frontend
+Para usarlo con la API, copiá `.env.example` como `.env.local` y levantá el [backend](https://github.com/maurolores92/rbac-auth-system-backend).
 
-El proyecto utiliza una arquitectura modular enfocada en:
+## Qué se puede hacer
 
-- Escalabilidad
-- Reutilización de componentes
-- Gestión global de estado
-- Renderizado condicional basado en permisos
-- Integración desacoplada con API REST
+- **Usuarios:** crear, editar, activar, restablecer contraseñas; con búsqueda, filtros y páginas resueltos por la API.
+- **Roles a medida**, con selección de permisos por grupo y una tabla que compara todos los roles.
+- **Auditoría** de ingresos y cambios, con el detalle de qué se modificó.
+- **Mi cuenta:** cambiar la contraseña y cerrar sesiones de otros dispositivos.
+- **Equipos:** quien es superadmin ve todos y puede suspenderlos.
+- Tema claro y oscuro, y diseño adaptado a celulares.
 
----
+| Editar un rol              | Usuarios                         |
+| -------------------------- | -------------------------------- |
+| ![Rol](docs/rol.png)       | ![Usuarios](docs/usuarios.png)   |
+| **Panel**                  | **Auditoría, en tema oscuro**    |
+| ![Panel](docs/panel.png)   | ![Auditoría](docs/auditoria.png) |
+| **Mi cuenta**              | **Ingreso**                      |
+| ![Cuenta](docs/cuenta.png) | ![Ingreso](docs/login.png)       |
 
-## 📌 Casos de Uso
+## Tecnologías
 
-- SaaS Platforms
-- Dashboards administrativos
-- Sistemas empresariales
-- Aplicaciones multiusuario
-- Plataformas con control de accesos
+Next.js 16 · React 19 · TypeScript · MUI 9 · TanStack Query · React Hook Form · Zod · Vitest · Playwright
 
----
+## Cómo está organizado
 
-## 📌 Funcionalidades Futuras
+```
+src/
+├── @core/       Tema y diseño base (plantilla Vuexy, recortada a lo que se usa)
+├── components/  Componentes compartidos
+├── context/     Sesión de la persona conectada
+├── demo/        API simulada en el navegador
+├── hooks/       Permisos, listas paginadas y avisos
+├── lib/         Funciones puras, con pruebas unitarias
+├── services/    Llamadas a la API
+└── views/       Pantallas
+```
 
-- Dark Mode
-- OAuth Login
-- 2FA
-- Gestión avanzada de entidades
-- Auditoría visual
-- Notificaciones en tiempo real
+Algunas decisiones:
 
----
+- **El token de acceso vive solo en memoria.** Al recargar se recupera la sesión con una cookie que JavaScript no puede leer ([`session.ts`](src/lib/session.ts)).
+- **Renovación transparente:** si varios pedidos encuentran el token vencido, se renueva una sola vez y se repiten. Un corte de red no cierra la sesión ([`http.ts`](src/services/http.ts)).
+- **La interfaz oculta, la API autoriza.** Los permisos deciden qué se muestra; si cambian mientras alguien usa la aplicación, la pantalla se actualiza sin volver a ingresar.
+- **La demo es un adaptador de axios**, así que el resto del código no sabe que existe ([`demo/`](src/demo)). Las pruebas de navegador reutilizan sus reglas.
 
-## 👨‍💻 Autor
+## Comandos
 
-Desarrollado por Mauricio Lores
+| Comando                      | Qué hace                                   |
+| ---------------------------- | ------------------------------------------ |
+| `npm run dev`                | Servidor de desarrollo                     |
+| `npm run build` · `start`    | Versión de producción                      |
+| `npm test`                   | Pruebas unitarias                          |
+| `npm run test:e2e`           | Pruebas en el navegador                    |
+| `npm run lint` · `typecheck` | Análisis estático                          |
+| `npm run screenshots`        | Regenera las capturas de este README       |
+| `npm run build:icons`        | Actualiza los íconos que usa la aplicación |
 
----
+Con Docker: `docker compose up --build`.
 
-## 📄 Licencia
+## Créditos
 
-Este proyecto está licenciado bajo la licencia MIT.
+Desarrollado por [Mauricio Lores](https://github.com/maurolores92). El diseño parte de la plantilla comercial [Vuexy](https://pixinvent.com/vuexy-nextjs-admin-dashboard-template), que tiene su propia licencia.
