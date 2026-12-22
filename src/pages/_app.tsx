@@ -1,177 +1,69 @@
-// ** React Imports
-import { ReactNode } from 'react'
-
-// ** Next Imports
+import '@fontsource-variable/public-sans'
+import { AppCacheProvider, type EmotionCacheProviderProps } from '@mui/material-nextjs/v16-pagesRouter'
+import { QueryClientProvider } from '@tanstack/react-query'
+import type { AppProps } from 'next/app'
 import Head from 'next/head'
 import { Router } from 'next/router'
-import type { NextPage } from 'next'
-import type { AppProps } from 'next/app'
-
-// ** Store Imports
-import { store } from 'src/store'
-import { Provider } from 'react-redux'
-
-// ** Loader Import
 import NProgress from 'nprogress'
-
-// ** Emotion Imports
-import { CacheProvider } from '@emotion/react'
-import type { EmotionCache } from '@emotion/cache'
-
-// ** Config Imports
-import 'src/configs/i18n'
-import { defaultACLObj } from 'src/configs/acl'
-import themeConfig from 'src/configs/themeConfig'
-
-// ** Fake-DB Import
-import 'src/@fake-db'
-
-// ** Third Party Import
+import { useState } from 'react'
 import { Toaster } from 'react-hot-toast'
-
-// ** Component Imports
-import UserLayout from 'src/layouts/UserLayout'
-import AclGuard from 'src/@core/components/auth/AclGuard'
-import ThemeComponent from 'src/@core/theme/ThemeComponent'
-import AuthGuard from 'src/@core/components/auth/AuthGuard'
-import GuestGuard from 'src/@core/components/auth/GuestGuard'
-
-// ** Spinner Import
-import Spinner from 'src/@core/components/spinner'
-
-// ** Contexts
-import { AuthProvider } from 'src/context/AuthContext'
 import { SettingsConsumer, SettingsProvider } from 'src/@core/context/settingsContext'
-
-// ** Styled Components
-import ReactHotToast from 'src/@core/styles/libs/react-hot-toast'
-import MentionsRealtimeBridge from 'src/components/realtime/MentionsRealtimeBridge'
-
-// ** Utils Imports
-import { createEmotionCache } from 'src/@core/utils/create-emotion-cache'
-
-// ** Prismjs Styles
-import 'prismjs'
-import 'prismjs/themes/prism-tomorrow.css'
-import 'prismjs/components/prism-jsx'
-import 'prismjs/components/prism-tsx'
-
-// ** React Perfect Scrollbar Style
-import 'react-perfect-scrollbar/dist/css/styles.css'
-
-// ** Global css styles
+import ThemeComponent from 'src/@core/theme/ThemeComponent'
+import AccessGuard from 'src/components/AccessGuard'
+import PermissionGuard from 'src/components/PermissionGuard'
+import themeConfig from 'src/configs/themeConfig'
+import { AuthProvider } from 'src/context/AuthContext'
+import UserLayout from 'src/layouts/UserLayout'
+import { createQueryClient } from 'src/queries/client'
+import type { AppPage } from 'src/types/page'
 import '../../styles/globals.css'
 
-// ** Extend App Props with Emotion
-type ExtendedAppProps = AppProps & {
-  Component: NextPage
-  emotionCache: EmotionCache
-}
+const DESCRIPTION = 'Usuarios, roles, permisos y auditoría con sesiones seguras y control de acceso por rol.'
 
-type GuardProps = {
-  authGuard: boolean
-  guestGuard: boolean
-  children: ReactNode
-}
+Router.events.on('routeChangeStart', () => NProgress.start())
+Router.events.on('routeChangeError', () => NProgress.done())
+Router.events.on('routeChangeComplete', () => NProgress.done())
 
-const clientSideEmotionCache = createEmotionCache()
+type Props = AppProps & EmotionCacheProviderProps & { Component: AppPage }
 
-// ** Pace Loader
-if (themeConfig.routingLoader) {
-  Router.events.on('routeChangeStart', () => {
-    NProgress.start()
-  })
-  Router.events.on('routeChangeError', () => {
-    NProgress.done()
-  })
-  Router.events.on('routeChangeComplete', () => {
-    NProgress.done()
-  })
-}
-
-const Guard = ({ children, authGuard, guestGuard }: GuardProps) => {
-  if (guestGuard) {
-    return <GuestGuard fallback={<Spinner />}>{children}</GuestGuard>
-  } else if (!guestGuard && !authGuard) {
-    return <>{children}</>
-  } else {
-    return <AuthGuard fallback={<Spinner />}>{children}</AuthGuard>
-  }
-}
-
-// ** Configure JSS & ClassName
-const App = (props: ExtendedAppProps) => {
-  const { Component, emotionCache = clientSideEmotionCache, pageProps } = props
-
-  // Variables
-  const contentHeightFixed = Component.contentHeightFixed ?? false
-  const getLayout =
-    Component.getLayout ?? (page => <UserLayout contentHeightFixed={contentHeightFixed}>{page}</UserLayout>)
-
-  const setConfig = Component.setConfig ?? undefined
-
-  const authGuard = Component.authGuard ?? true
-
-  const guestGuard = Component.guestGuard ?? false
-
-  const aclAbilities = Component.acl ?? defaultACLObj
+const App = ({ Component, pageProps, ...props }: Props) => {
+  const [queryClient] = useState(createQueryClient)
+  const { access = 'private', permission, title } = Component
+  const getLayout = Component.getLayout ?? (page => <UserLayout>{page}</UserLayout>)
+  const pageTitle = title ? `${title} · ${themeConfig.templateName}` : themeConfig.templateName
 
   return (
-    <Provider store={store}>
-      <CacheProvider value={emotionCache}>
-        <Head>
-          <title>Mauricio Lores - Full Stack Developer | AI Tools & Web Solutions</title>
-          <meta
-            name=''
-            content=''
-          />
-          <meta name='keywords' content='' />
-          <meta name='author' content='' />
-          <meta name='viewport' content='initial-scale=1, width=device-width' />
+    <AppCacheProvider {...props}>
+      <Head>
+        <title>{pageTitle}</title>
+        <meta name='description' content={DESCRIPTION} />
+        <meta name='viewport' content='initial-scale=1, width=device-width' />
+        <meta property='og:type' content='website' />
+        <meta property='og:title' content={pageTitle} />
+        <meta property='og:description' content={DESCRIPTION} />
+      </Head>
 
-          {/* Open Graph */}
-          <meta property='og:type' content='website' />
-          <meta property='og:url' content='https://maurodev.online' />
-          <meta property='og:title' content='' />
-          <meta property='og:description' content='' />
-          <meta property='og:image' content='' />
-          <meta property='og:site_name' content='' />
-          <meta property='og:locale' content='es_ES' />
-
-          {/* Twitter Card */}
-          <meta name='twitter:card' content='summary_large_image' />
-          <meta name='twitter:url' content='' />
-          <meta name='twitter:title' content='' />
-          <meta name='twitter:description' content='' />
-          <meta name='twitter:image' content='' />
-
-          {/* Canonical */}
-          <link rel='canonical' href='' />
-        </Head>
-
+      <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <SettingsProvider {...(setConfig ? { pageSettings: setConfig() } : {})}>
+          <SettingsProvider>
             <SettingsConsumer>
-              {({ settings }) => {
-                return (
-                  <ThemeComponent settings={settings}>
-                    <MentionsRealtimeBridge />
-                    <Guard authGuard={authGuard} guestGuard={guestGuard}>
-                      <AclGuard aclAbilities={aclAbilities} guestGuard={guestGuard} authGuard={authGuard}>
-                        {getLayout(<Component {...pageProps} />)}
-                      </AclGuard>
-                    </Guard>
-                    <ReactHotToast>
-                      <Toaster position={settings.toastPosition} toastOptions={{ className: 'react-hot-toast' }} />
-                    </ReactHotToast>
-                  </ThemeComponent>
-                )
-              }}
+              {({ settings }) => (
+                <ThemeComponent settings={settings}>
+                  <AccessGuard access={access}>
+                    {getLayout(
+                      <PermissionGuard permission={permission}>
+                        <Component {...pageProps} />
+                      </PermissionGuard>
+                    )}
+                  </AccessGuard>
+                  <Toaster position={settings.toastPosition} toastOptions={{ className: 'app-toast' }} />
+                </ThemeComponent>
+              )}
             </SettingsConsumer>
           </SettingsProvider>
         </AuthProvider>
-      </CacheProvider>
-    </Provider>
+      </QueryClientProvider>
+    </AppCacheProvider>
   )
 }
 

@@ -1,172 +1,113 @@
-// ** React Imports
-import { createContext, useEffect, useState, ReactNode, useCallback } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import toast from 'react-hot-toast'
+import {
+  clearSession,
+  isDemoSession,
+  mayHaveSession,
+  PERMISSIONS_CHANGED_EVENT,
+  SESSION_EXPIRED_EVENT,
+  setAccessToken,
+  startDemoSession
+} from 'src/lib/session'
+import { authApi, type Credentials, type RegisterInput } from 'src/services/api'
+import { endSession, isUnauthorized, refreshSession, type SessionResponse } from 'src/services/http'
+import type { AuthUser } from 'src/types'
 
-// ** Next Import
-import { useRouter } from 'next/router'
-
-// ** Config
-import authConfig from 'src/configs/auth'
-
-// ** Types
-import { AuthValuesType, LoginParams, RegisterParams, ErrCallbackType, UserDataType } from './types'
-import apiConnector from 'src/services/api.service'
-
-// ** Defaults
-const defaultProvider: AuthValuesType = {
-  user: null,
-  loading: true,
-  setUser: () => null,
-  setLoading: () => Boolean,
-  login: () => Promise.resolve(),
-  logout: () => Promise.resolve(),
-  register: () => Promise.resolve()
+type AuthContextValue = {
+  user: AuthUser | null
+  loading: boolean
+  login: (credentials: Credentials) => Promise<void>
+  register: (input: RegisterInput) => Promise<void>
+  enterDemo: () => Promise<void>
+  /** Vuelve a pedir los datos y permisos de la persona conectada. */
+  reloadUser: () => Promise<void>
+  logout: () => Promise<void>
 }
 
-const AuthContext = createContext(defaultProvider)
+const AuthContext = createContext<AuthContextValue | null>(null)
 
-type Props = {
-  children: ReactNode
-}
+export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  const queryClient = useQueryClient()
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const [loading, setLoading] = useState(true)
 
-const AuthProvider = ({ children }: Props) => {
-  // ** States
-  const [user, setUser] = useState<UserDataType | null>(defaultProvider.user)
-  const [loading, setLoading] = useState<boolean>(defaultProvider.loading)
+  const reloadUser = useCallback(async () => setUser(await authApi.me()), [])
 
-  const router = useRouter()
-  const initAuth = useCallback(async() => {
-    const storedToken = window.localStorage.getItem(authConfig.storageTokenKeyName)!
-    const storedUserData = window.localStorage.getItem('userData');
-
-    if (storedToken && storedUserData) {
-      setLoading(true);
-      try {
-        const userData = JSON.parse(storedUserData);
-        setUser(userData);
-      } catch (error) {
-        localStorage.removeItem('userData')
-        localStorage.removeItem('accessToken');
-        setUser(null)
-      } finally {
-        setLoading(false)
-      }
-    } else if (storedToken) {
-      // Si solo hay token pero no userData, intentar obtener del /auth/me
-      setLoading(true);
-      try {
-        const response: any = await apiConnector.get('/auth/me');
-        setUser(response);
-        window.localStorage.setItem('userData', JSON.stringify(response));
-      } catch (error) {
-        localStorage.removeItem('userData')
-        localStorage.removeItem('accessToken');
-        setUser(null)
-      } finally {
-        setLoading(false)
-      }
-    } else {
-      setLoading(false)
-    }
-  }, []);
+  const closeSession = useCallback(() => {
+    clearSession()
+    setUser(null)
+    queryClient.clear()
+  }, [queryClient])
 
   useEffect(() => {
+    const restore = async () => {
+      try {
+        if (isDemoSession()) await reloadUser()
+        else if (mayHaveSession()) setUser(await refreshSession())
+      } catch (error) {
+        if (isUnauthorized(error)) clearSession()
+        else toast.error('No pudimos conectarnos con el servidor. Probá de nuevo en un momento.')
+      }
+      setLoading(false)
+    }
 
-    initAuth()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initAuth])
+    void restore()
+  }, [reloadUser])
 
-  const handleLogin = (params: LoginParams, errorCallback?: ErrCallbackType) => {
-    // Extraer solo email y password para el backend
-    const { email, password } = params;
-    
-    
-    apiConnector
-      .post(authConfig.loginEndpoint, { email, password })
-      .then(async (response: any) => {
-        console.log('[AUTH] Login response received:', {
-          hasAccessToken: !!response.accessToken,
-          userData: response.user || response,
-          user: response
-        });
-        
-        // Guardar el token
-        window.localStorage.setItem(authConfig.storageTokenKeyName, response.accessToken)
-        
-        // Obtener datos completos del usuario con el token
-        try {
-          const userDetailResponse: any = await apiConnector.get('/auth/me');
-          
-          setUser(userDetailResponse)
-          window.localStorage.setItem('userData', JSON.stringify(userDetailResponse))
-          window.localStorage.setItem('role', userDetailResponse.role || 'admin')
-          
-          // Redirigir según el returnUrl o a dashboards
-          const returnUrl = router.query.returnUrl
-          const redirectURL = returnUrl && returnUrl !== '/' ? returnUrl : '/dashboards'
-          
-          router.replace(redirectURL as string)
-        } catch (error) {
-          const userData = response.user || response
-          setUser(userData)
-          window.localStorage.setItem('userData', JSON.stringify(userData))
-          window.localStorage.setItem('role', userData.role || 'admin')
-          router.replace('/dashboards')
+  useEffect(() => {
+    const handleExpired = () => {
+      closeSession()
+      toast.error('Tu sesión se cerró. Volvé a ingresar.')
+    }
+    const handlePermissions = () => void reloadUser().catch(() => undefined)
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleExpired)
+    window.addEventListener(PERMISSIONS_CHANGED_EVENT, handlePermissions)
+
+    return () => {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, handleExpired)
+      window.removeEventListener(PERMISSIONS_CHANGED_EVENT, handlePermissions)
+    }
+  }, [closeSession, reloadUser])
+
+  const value = useMemo<AuthContextValue>(() => {
+    const start = ({ accessToken, user: current }: SessionResponse) => {
+      setAccessToken(accessToken)
+      setUser(current)
+    }
+
+    return {
+      user,
+      loading,
+      reloadUser,
+      login: async credentials => start(await authApi.login(credentials)),
+      register: async input => start(await authApi.register(input)),
+      enterDemo: async () => {
+        startDemoSession()
+        await reloadUser()
+      },
+      logout: async () => {
+        if (!isDemoSession()) {
+          try {
+            await endSession()
+          } catch {
+            // Si se ocultara el error, la cookie seguiría sirviendo para entrar.
+            toast.error('No pudimos cerrar la sesión. Revisá tu conexión e intentá de nuevo.')
+
+            return
+          }
         }
-      })
-      .catch(err => {
-        console.error('[AUTH] Login error:', err);
-        if (errorCallback) errorCallback(err)
-      })
-  }
+        closeSession()
+      }
+    }
+  }, [user, loading, reloadUser, closeSession])
 
-  const handleLogout = () => {
-    setUser(null)
-    window.localStorage.removeItem('userData')
-    window.localStorage.removeItem(authConfig.storageTokenKeyName)
-    router.push('/login')
-  }
-
-  const handleRegister = (params: RegisterParams, errorCallback?: ErrCallbackType) => {
-    apiConnector
-      .post(authConfig.registerEndpoint, params)
-      .then(async (response: any) => {
-        // Guardar el token
-        window.localStorage.setItem(authConfig.storageTokenKeyName, response.accessToken)
-        
-        // Obtener datos completos del usuario
-        try {
-          const userDetailResponse: any = await apiConnector.get('/auth/me');
-          setUser(userDetailResponse)
-          window.localStorage.setItem('userData', JSON.stringify(userDetailResponse))
-          window.localStorage.setItem('role', userDetailResponse.role || 'admin')
-          
-          // Redirigir al dashboard
-          router.replace('/dashboards')
-        } catch (error) {
-          console.error('Error al obtener detalles del admin:', error)
-          const userData = response.user || response
-          setUser(userData)
-          window.localStorage.setItem('userData', JSON.stringify(userData))
-          window.localStorage.setItem('role', userData.role || 'admin')
-          router.replace('/dashboards')
-        }
-      })
-      .catch(err => {
-        if (errorCallback) errorCallback(err)
-      })
-  }
-
-  const values = {
-    user,
-    loading,
-    setUser,
-    setLoading,
-    login: handleLogin,
-    logout: handleLogout,
-    register: handleRegister
-  }
-
-  return <AuthContext.Provider value={values}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
-export { AuthContext, AuthProvider }
+export const useAuth = () => {
+  const context = useContext(AuthContext)
+  if (!context) throw new Error('useAuth debe usarse dentro de <AuthProvider>')
+
+  return context
+}

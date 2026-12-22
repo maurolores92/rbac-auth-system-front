@@ -1,56 +1,21 @@
-// ** React Import
-import { Children } from 'react'
+import {
+  DocumentHeadTags,
+  documentGetInitialProps,
+  type DocumentHeadTagsProps
+} from '@mui/material-nextjs/v16-pagesRouter'
+import Document, { Head, Html, Main, NextScript, type DocumentContext, type DocumentProps } from 'next/document'
 
-// ** Next Import
-import Document, { Html, Head, Main, NextScript } from 'next/document'
+export default class CustomDocument extends Document<DocumentProps & DocumentHeadTagsProps> {
+  static async getInitialProps(context: DocumentContext) {
+    return documentGetInitialProps(context)
+  }
 
-// ** Emotion Imports
-import createEmotionServer from '@emotion/server/create-instance'
-
-// ** Utils Imports
-import { createEmotionCache } from 'src/@core/utils/create-emotion-cache'
-
-class CustomDocument extends Document {
   render() {
     return (
       <Html lang='es'>
         <Head>
-          {/* Fonts */}
-          <link rel='preconnect' href='https://fonts.googleapis.com' />
-          <link rel='preconnect' href='https://fonts.gstatic.com' />
-          <link
-            rel='stylesheet'
-            href='https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600;1,700&display=swap'
-          />
-
-          {/* Favicons */}
-          <link rel='apple-touch-icon' sizes='180x180' href='/images/apple-touch-icon.png' />
-          <link rel='shortcut icon' href='/images/favicon.png' />
-          <link rel='icon' type='image/png' sizes='32x32' href='/images/favicon.png' />
-
-          {/* Theme Color */}
-          <meta name='theme-color' content='#6366F1' />
-          <meta name='msapplication-TileColor' content='#6366F1' />
-
-          {/* JSON-LD Structured Data */}
-          <script
-            type='application/ld+json'
-            dangerouslySetInnerHTML={{
-              __html: JSON.stringify({
-                '@context': 'https://schema.org',
-                '@type': 'Person',
-                name: '',
-                jobTitle: '',
-                url: 'https://maurodev.online',
-                sameAs: [
-                  '',
-                  ''
-                ],
-                description:
-                  ''
-              })
-            }}
-          />
+          <link rel='icon' type='image/svg+xml' href='/favicon.svg' />
+          <DocumentHeadTags {...this.props} />
         </Head>
         <body>
           <Main />
@@ -60,39 +25,3 @@ class CustomDocument extends Document {
     )
   }
 }
-
-CustomDocument.getInitialProps = async ctx => {
-  const originalRenderPage = ctx.renderPage
-  const cache = createEmotionCache()
-  const { extractCriticalToChunks } = createEmotionServer(cache)
-
-  ctx.renderPage = () =>
-    originalRenderPage({
-      enhanceApp: App => props =>
-      (
-        <App
-          {...props} // @ts-ignore
-          emotionCache={cache}
-        />
-      )
-    })
-
-  const initialProps = await Document.getInitialProps(ctx)
-  const emotionStyles = extractCriticalToChunks(initialProps.html)
-  const emotionStyleTags = emotionStyles.styles.map(style => {
-    return (
-      <style
-        key={style.key}
-        dangerouslySetInnerHTML={{ __html: style.css }}
-        data-emotion={`${style.key} ${style.ids.join(' ')}`}
-      />
-    )
-  })
-
-  return {
-    ...initialProps,
-    styles: [...Children.toArray(initialProps.styles), ...emotionStyleTags]
-  }
-}
-
-export default CustomDocument
