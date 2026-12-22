@@ -83,4 +83,4 @@ Con Docker: `docker compose up --build`.
 
 ## Créditos
 
-Desarrollado por [Mauricio Lores](https://github.com/maurolores92). El diseño parte de la plantilla comercial [Vuexy](https://pixinvent.com/vuexy-nextjs-admin-dashboard-template), que tiene su propia licencia.
+Desarrollado por [Mauricio Lores](https://github.com/maurolores92). El diseño parte de la plantilla comercial [Vuexy](https://themeforest.net/item/vuexy-vuejs-html-laravel-admin-dashboard-template/23328599). La uso con una licencia comprada; la plantilla no es de mi autoría y conserva su propia licencia.
