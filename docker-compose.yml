@@ -1,18 +1,10 @@
 services:
-  ventagoapp:
-    image: ai-tools-front
-    container_name: aitools
-    build: ./
-    restart: always
-    env_file: ./.env
+  front:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
+    image: rbac-auth-system-front
+    restart: unless-stopped
     ports:
-      - 5001:3000
-    stdin_open: true
-    tty: true
-    networks:
-      - aitools_network
-
-#Docker Networks
-networks:
-  aitools_network:
-    external: true
+      - '3000:3000'
