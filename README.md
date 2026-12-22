@@ -10,6 +10,8 @@ La API está en [rbac-auth-system-backend](https://github.com/maurolores92/rbac-
 
 ## Probarlo en un minuto
 
+**[Abrir la demo](https://rbac-auth-system-front.vercel.app)** y elegir **Probar la demo**.
+
 El **modo demo** funciona sin backend: responde desde el navegador con las mismas reglas que la API. Desde el botón **Ver como** se cambia de persona, para ver la aplicación con los permisos de cada rol.
 
 ```bash
